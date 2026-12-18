@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Coach (cloud) – set up and use</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 16px/1.6 "Segoe UI", system-ui, sans-serif; color: #1f2328; max-width: 840px; margin: 0 auto; padding: 24px 20px 80px; }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  h2 { font-size: 22px; margin-top: 40px; padding-top: 12px; border-top: 2px solid #d0d7de; }
+  h3 { font-size: 18px; margin-top: 26px; }
+  .lead { color: #57606a; }
+  ol li, ul li { margin: 6px 0; }
+  b.ui { background: #eef1f4; border: 1px solid #d0d7de; border-radius: 4px; padding: 0 5px; font-weight: 600; white-space: nowrap; }
+  .box { border-left: 4px solid #1f6feb; background: #f0f6ff; padding: 10px 14px; margin: 14px 0; border-radius: 4px; }
+  .warn { border-left-color: #d29922; background: #fff8e6; }
+  .ok { border-left-color: #2da44e; background: #effaf2; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+  th, td { border: 1px solid #d0d7de; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f6f8fa; }
+  code { background: #f6f8fa; padding: 1px 5px; border-radius: 4px; }
+  pre { background: #0d1117; color: #e6edf3; padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 14px; }
+  .toc a { display: block; margin: 3px 0; }
+  .time { color: #57606a; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>Meeting Coach (cloud version): set up and use</h1>
+<p class="lead">Meeting Coach listens to your Teams, Zoom, Google Meet or phone call and shows a live <b>English</b> transcript, even when people speak Hindi or Hinglish.
+When you're asked a question, it suggests what to say within a few seconds.</p>
+
+<div class="box"><b>How it works:</b> your browser sends the call audio to <b>your own server</b> (your Lightsail).
+Your server passes it to <b>Sarvam</b>, an Indian speech-to-text service, which returns English text, and to <b>Claude</b> for the suggestions.
+The transcript is kept only in memory while the page is open; nothing is saved on the server.</div>
+
+<div class="box">
+<b>One-time setup, in this order (about 40 minutes in total):</b>
+<div class="toc">
+<a href="#p1">Part 1: Get your two API keys (10 min)</a>
+<a href="#p2">Part 2: Put the code on GitHub (5 min)</a>
+<a href="#p3">Part 3: Add the web address in Cloudflare (3 min)</a>
+<a href="#p4">Part 4: Set up your server (10 min)</a>
+<a href="#p5">Part 5: First sign-in and a practice run (5 min)</a>
+</div>
+<b>Every time:</b>
+<div class="toc">
+<a href="#p6">Part 6: Using it in a meeting</a>
+<a href="#p7">Part 7: When something doesn't work</a>
+<a href="#p8">Part 8: Updates, settings, costs</a>
+</div>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="p1">Part 1: Get your two API keys <span class="time">(10 minutes)</span></h2>
+<p>An API key is a long password that lets your server use a service and be billed for it. Keep both keys private.
+Paste them into a Notepad file for now; you'll need them in Part 4, then delete that file.</p>
+
+<h3>1.1 Sarvam (speech to English text)</h3>
+<ol>
+  <li>Go to <b>dashboard.sarvam.ai</b> and sign up. New accounts get free credits.</li>
+  <li>In the dashboard, open <b class="ui">API Keys</b> and create a new key.</li>
+  <li>Copy the key and paste it into your Notepad file, labelled "Sarvam".</li>
+  <li>When the free credits run low, add credit from the dashboard's <b>Billing</b> page. Pricing is in rupees.</li>
+</ol>
+
+<h3>1.2 Anthropic (Claude, the coach)</h3>
+<ol>
+  <li>Go to <b>console.anthropic.com</b> and sign up.</li>
+  <li>Open <b class="ui">Billing</b> (or <b>Plans &amp; Billing</b>) and add a small amount of credit, for example $5–10. The key won't work without credit.</li>
+  <li>Open <b class="ui">API Keys</b> → <b class="ui">Create Key</b>. Name it <code>meeting-coach</code>.</li>
+  <li>Copy the key straight away (it's shown only once) and paste it into your Notepad file, labelled "Claude".</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="p2">Part 2: Put the code on GitHub <span class="time">(5 minutes)</span></h2>
+<p>Your server will download the app from GitHub. The code has no keys or passwords in it, so it's safe for it to be public.</p>
+<ol>
+  <li>Unzip <b>meeting-coach-cloud.zip</b>: right-click it → <b class="ui">Extract All…</b> → <b class="ui">Extract</b>.
+      You get a folder <b>meeting-coach-cloud</b> containing several files and a folder named <b>public</b>.</li>
+  <li>Go to <b>github.com</b> → click <b class="ui">+</b> (top right) → <b class="ui">New repository</b>.</li>
+  <li>Repository name: <code>meeting-coach-cloud</code>. Choose <b class="ui">Public</b>. Click <b class="ui">Create repository</b>.</li>
+  <li>Click the link <b class="ui">uploading an existing file</b>.</li>
+  <li>Open the extracted <b>meeting-coach-cloud</b> folder on your laptop, press <b>Ctrl + A</b> to select <b>everything inside it</b> (the files and the <b>public</b> folder), and drag it all onto the GitHub page.</li>
+  <li>Wait until the list shows all the files, including the ones in <code>public/</code>, then click <b class="ui">Commit changes</b>.</li>
+  <li>Note your repository's address, for example <code>https://github.com/YOUR-USERNAME/meeting-coach-cloud</code>.</li>
+</ol>
+<div class="box">The old <code>meeting-coach</code> repository (the laptop-only version) isn't needed any more. You can leave it or delete it.</div>
+
+<!-- ===================================================== -->
+<h2 id="p3">Part 3: Add the web address in Cloudflare <span class="time">(3 minutes)</span></h2>
+<p>The app gets its own address next to your DAYLOG one. If DAYLOG is at <code>daylog.YOURDOMAIN</code>, the coach will be at <code>coach.YOURDOMAIN</code>.</p>
+<ol>
+  <li>Sign in to <b>dash.cloudflare.com</b> and click your domain (the one DAYLOG uses).</li>
+  <li>Go to <b class="ui">DNS</b> → <b class="ui">Records</b> → <b class="ui">Add record</b>.</li>
+  <li>Fill in: <b>Type</b> <code>A</code>, <b>Name</b> <code>coach</code>, <b>IPv4 address</b> <code>13.206.194.107</code>, <b>Proxy status</b> <b>Proxied</b> (orange cloud on).</li>
+  <li>Click <b class="ui">Save</b>.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="p4">Part 4: Set up your server <span class="time">(10 minutes)</span></h2>
+<ol>
+  <li>Open <b>lightsail.aws.amazon.com</b>, find your server, and click the <b>terminal icon</b> (<b class="ui">Connect using SSH</b>). A black terminal window opens.</li>
+  <li>Copy this line, replacing <code>YOUR-USERNAME</code> with your GitHub username. Paste it into the terminal (right-click → Paste, or Ctrl + Shift + V) and press <b>Enter</b>:
+<pre>cd ~ &amp;&amp; git clone https://github.com/YOUR-USERNAME/meeting-coach-cloud.git</pre></li>
+  <li>Then run the setup script:
+<pre>cd ~/meeting-coach-cloud &amp;&amp; bash setup.sh</pre></li>
+  <li>The script asks four questions. Type each answer and press <b>Enter</b>:
+    <table>
+      <tr><th>Question</th><th>What to type</th></tr>
+      <tr><td>Web address for the app</td><td><code>coach.YOURDOMAIN</code> (the same domain as DAYLOG)</td></tr>
+      <tr><td>Choose a password</td><td>A new password of at least 10 characters. Nothing appears on screen as you type; that's normal. You'll use this to sign in to the app.</td></tr>
+      <tr><td>Paste your Sarvam API key</td><td>Your Sarvam key from Part 1 (right-click → Paste)</td></tr>
+      <tr><td>Paste your Anthropic (Claude) API key</td><td>Your Claude key from Part 1</td></tr>
+    </table></li>
+  <li>The script does the rest by itself: it installs what's needed, starts the app as a background service (it restarts automatically if the server reboots) and connects the web address the same way your DAYLOG site is connected.</li>
+  <li>At the end it shows <b>"Done. Open: https://coach.YOURDOMAIN"</b>. If it stops with a red <b>XX</b> or yellow <b>!!</b> message instead, copy the last 20 lines from the terminal and send them to Claude.</li>
+  <li>Delete the Notepad file with your keys.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="p5">Part 5: First sign-in and a practice run <span class="time">(5 minutes)</span></h2>
+<ol>
+  <li>Open <code>https://coach.YOURDOMAIN</code> in <b>Chrome</b> or <b>Edge</b> and <b>bookmark it</b>.</li>
+  <li>Type the password you chose in Part 4. Leave <b>Keep me signed in</b> ticked and click <b class="ui">Sign in</b>. The <b>Server</b> label at the top turns green.</li>
+  <li>Fill in <b>Your name</b> and a few lines in <b>About you and this meeting</b>. For example:
+    <div class="box">I am the Global System Architect for Digital Power. This is a technical clarification meeting with the customer's EPC team about the electrical control system architecture.
+    Do not agree to new scope, price changes or delivery dates in the call; offer to confirm in writing.</div></li>
+  <li><b>Practice:</b> in a new tab, play a <b>Hindi</b> interview or talk on YouTube.</li>
+  <li>Back in Meeting Coach, choose <b class="ui">Teams or Zoom in a browser tab</b>, then click <b class="ui">Start listening</b>.</li>
+  <li>Click <b class="ui">Allow</b> for the microphone. In the sharing window, open the <b class="ui">Chrome tab</b> (or <b class="ui">Tab</b>) list, pick the YouTube tab, keep <b class="ui">Also share tab audio</b> switched on, and click <b class="ui">Share</b>.</li>
+  <li>Within a second or two, grey <i>live</i> text appears under the transcript while people speak.
+      It may appear in Hindi first and is replaced by the <b>English</b> line when the sentence ends.</li>
+  <li>When a question is asked in the video, a suggestion appears in the <b>Coach</b> box within a few seconds. You can also click <b class="ui">Help me answer</b> or <b class="ui">Talking points</b> at any time.</li>
+  <li>Click <b class="ui">Stop</b>.</li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="p6">Part 6: Using it in a meeting</h2>
+<h3>Before the meeting (1 minute)</h3>
+<ol>
+  <li><b>Wear a headset or earphones.</b> Otherwise your mic hears the other people through your speakers and labels their words as yours.</li>
+  <li>Open your Meeting Coach bookmark. You're still signed in.</li>
+  <li>Update <b>About you and this meeting</b>. This makes the biggest difference to the quality of the suggestions.</li>
+  <li>Join your meeting, choose your meeting app under <b>Where is your call?</b>, and click <b class="ui">Start listening</b>. The blue box shows the exact steps for that app.</li>
+</ol>
+
+<h3>Microsoft Teams app or Zoom app</h3>
+<ol>
+  <li>Click <b class="ui">Allow</b> for the microphone (first time only).</li>
+  <li>In the sharing window, click the <b class="ui">Entire screen</b> tab, then click your screen.</li>
+  <li><b>Tick "Also share system audio"</b> at the bottom left. This is the step people miss most often.</li>
+  <li>Click <b class="ui">Share</b>. Only the <b>sound</b> is used; the picture is dropped immediately, and nothing is shown to the people in your meeting.
+      If Chrome shows a "sharing your screen" bar, click <b class="ui">Hide</b>, not <b class="ui">Stop sharing</b>.</li>
+</ol>
+
+<h3>Google Meet, or Teams/Zoom in a browser tab</h3>
+<ol>
+  <li>Join the call in <b>another tab of the same browser</b>.</li>
+  <li>Choose <b class="ui">Google Meet</b> or <b class="ui">Teams or Zoom in a browser tab</b> and click <b class="ui">Start listening</b>.</li>
+  <li>In the sharing window, pick the call's tab, keep <b class="ui">Also share tab audio</b> on, and click <b class="ui">Share</b>.</li>
+</ol>
+<div class="box"><b>Works with any app:</b> the <b>Microsoft Teams app</b> option (Entire screen + "Also share system audio") picks up the sound of anything playing on your laptop, including Webex or WhatsApp desktop calls.</div>
+
+<h3>Phone calls</h3>
+<p>Put the phone on speaker next to the laptop, choose <b class="ui">Phone call on speaker</b>, click <b class="ui">Start listening</b> and <b class="ui">Allow</b>.
+The laptop can't tell who is speaking on a phone call, so click <b class="ui">Help me answer</b> when you're asked something.</p>
+
+<h3>During the meeting</h3>
+<ul>
+  <li>Click <b class="ui">Pop out ⧉</b>. A small coach window opens that stays on top of Teams, Zoom or Meet. Move it to a corner.</li>
+  <li>When someone asks you a question or says your name, a suggestion appears by itself:
+    <ul>
+      <li><b>Large white text:</b> what you could say. Put it in your own words.</li>
+      <li><b>Points:</b> facts or arguments to back it up.</li>
+      <li><b>⚠ line:</b> what to be careful about.</li>
+    </ul></li>
+  <li><b class="ui">Help me answer</b> (Alt + A) and <b class="ui">Talking points</b> (Alt + T) ask the coach at any time. The shortcut keys work only while the coach window is in focus.</li>
+  <li><b>Never read out a number or date the coach gives unless you know it's right.</b></li>
+</ul>
+
+<h3>After the meeting</h3>
+<ul>
+  <li>Click <b class="ui">Stop</b>. <b>Charges only run while listening</b>, so don't leave it running. For safety it stops by itself after 3 hours.</li>
+  <li>Click <b class="ui">Download transcript</b> to keep a copy (a .txt file). The server keeps nothing.</li>
+  <li>Click <b class="ui">Clear</b> before the next meeting.</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="p7">Part 7: When something doesn't work</h2>
+<table>
+  <tr><th>What you see</th><th>What to do</th></tr>
+  <tr><td>The page doesn't open at all</td>
+      <td>Check the Cloudflare record from Part 3 (Name <code>coach</code>, orange cloud on) and wait 5 minutes. Then, on the server, run <code>sudo systemctl status meeting-coach</code>; it should say <b>active (running)</b>.</td></tr>
+  <tr><td>"Server: reconnecting…" all the time</td>
+      <td>The app on the server stopped. In the Lightsail terminal run <code>sudo journalctl -u meeting-coach -n 30</code> and send the output to Claude.</td></tr>
+  <tr><td>"Wrong password"</td>
+      <td>Use the password you chose in Part 4. To change it, see Part 8. After 5 wrong tries, sign-in is locked for 15 minutes.</td></tr>
+  <tr><td>"The speech service refused the connection" or "rejected the API key"</td>
+      <td>The Sarvam key is wrong or the Sarvam account is out of credit. Check the dashboard at dashboard.sarvam.ai, then fix the key as in Part 8.</td></tr>
+  <tr><td>"The speech service rejected a setting" or "account not enabled"</td>
+      <td>Your Sarvam account may need live (real-time) speech switched on. Ask Sarvam support, or send the message to Claude.</td></tr>
+  <tr><td>"The Claude API key was rejected" or "out of credit"</td>
+      <td>Check the key and your credit at console.anthropic.com, then fix the key as in Part 8.</td></tr>
+  <tr><td>"Meeting sound" label never turns green, or a yellow note says no meeting sound</td>
+      <td>Click <b class="ui">Stop</b>, then <b class="ui">Start listening</b> again. For the Teams/Zoom app, tick <b>Also share system audio</b>; for Meet or a browser call, switch on <b>Also share tab audio</b>.</td></tr>
+  <tr><td>No "Also share system audio" checkbox</td>
+      <td>It appears only under the <b>Entire screen</b> tab, and only on Windows.</td></tr>
+  <tr><td>The other person's words appear under your name</td>
+      <td>Your mic is hearing your speakers. Use a headset.</td></tr>
+  <tr><td>Your own words are missing</td>
+      <td>Move the <b>Mic sensitivity</b> slider to the right. Also check Windows <b>Settings → System → Sound → Input</b>.</td></tr>
+  <tr><td>A question was asked but no suggestion appeared</td>
+      <td>Click <b class="ui">Help me answer</b>. Automatic detection relies on question words, question marks and your name, so it can miss some questions.</td></tr>
+  <tr><td>Listening stopped by itself</td>
+      <td>You clicked "Stop sharing" on the browser's sharing bar, or the 3-hour safety limit was reached. Click <b class="ui">Start listening</b> again.</td></tr>
+</table>
+
+<!-- ===================================================== -->
+<h2 id="p8">Part 8: Updates, settings, costs</h2>
+<h3>Installing a new version</h3>
+<ol>
+  <li>Upload the new files to your <code>meeting-coach-cloud</code> repository on GitHub: <b class="ui">Add file</b> → <b class="ui">Upload files</b>, drag in everything, then <b class="ui">Commit changes</b>.</li>
+  <li>In the Lightsail terminal run:
+<pre>cd ~/meeting-coach-cloud &amp;&amp; bash update.sh</pre></li>
+  <li>In the browser, press <b>Ctrl + F5</b>.</li>
+</ol>
+
+<h3>Changing the password or a key</h3>
+<ol>
+  <li>In the Lightsail terminal run <code>nano ~/meeting-coach-cloud/.env</code>.</li>
+  <li>Use the arrow keys to move, and change the value after the <code>=</code> sign.</li>
+  <li>Press <b>Ctrl + O</b>, then <b>Enter</b> to save, then <b>Ctrl + X</b> to close.</li>
+  <li>Run <code>sudo systemctl restart meeting-coach</code>.</li>
+</ol>
+<p>Optional settings you can add to that file:</p>
+<ul>
+  <li><code>COACH_MODEL=claude-sonnet-5-5</code>: smarter suggestions, but a bit slower and more expensive. The default is <code>claude-haiku-5-5</code>, the fastest.</li>
+  <li><code>MAX_SESSION_MINUTES=180</code>: the safety limit for one listening session.</li>
+</ul>
+
+<h3>What it costs</h3>
+<ul>
+  <li><b>Sarvam:</b> charged per second of audio sent, in rupees. Silence isn't sent, so you only pay while someone is speaking. The live rates are on the Sarvam pricing page; your usage is on the Sarvam dashboard.</li>
+  <li><b>Claude:</b> charged per suggestion, usually a small amount each. Your usage is under <b>Usage</b> in the Anthropic console.</li>
+  <li>Check both dashboards after your first few meetings to see your real cost per meeting.</li>
+</ul>
+
+<h3>Privacy, in short</h3>
+<ul>
+  <li>Call audio goes from your browser to your server, then to Sarvam (speech to text) and to Anthropic (Claude, for suggestions). It isn't stored on your server.</li>
+  <li>The transcript exists only in the open browser tab and in the server's memory while you're connected. It's gone when you close the tab, unless you click <b>Download transcript</b>.</li>
+  <li>Your API keys and password stay in the <code>.env</code> file on your server, which only you can read. They are never in the code on GitHub.</li>
+</ul>
+
+</body>
+</html>

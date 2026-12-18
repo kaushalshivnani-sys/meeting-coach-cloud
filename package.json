@@ -1,0 +1,14 @@
+{
+  "name": "meeting-coach-cloud",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Live meeting coach: Sarvam speech-to-English + Claude suggestions",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

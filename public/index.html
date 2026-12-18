@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting Coach</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header>
+  <h1>Meeting Coach <span class="tag">live English transcript + coaching</span> <a class="help" href="HOW-TO-USE.html" target="_blank">How to use ↗</a></h1>
+  <div id="status">
+    <span id="st-server" class="pill">Server: connecting…</span>
+    <span id="st-me" class="pill">Your mic: off</span>
+    <span id="st-them" class="pill">Meeting sound: off</span>
+    <span id="st-listen" class="pill">Not listening</span>
+  </div>
+</header>
+
+<div id="login" class="overlay" hidden>
+  <form id="loginForm" class="card login">
+    <h2>Sign in</h2>
+    <label>Password <input id="pw" type="password" autocomplete="current-password" required></label>
+    <label class="row"><input type="checkbox" id="remember" checked> Keep me signed in on this computer (30 days)</label>
+    <button class="primary" type="submit">Sign in</button>
+    <div id="loginMsg" class="small warn-text"></div>
+  </form>
+</div>
+
+<main>
+  <section id="setup" class="card">
+    <h2>1. About you</h2>
+    <label>Your name (so it knows when you're being asked)
+      <input id="myName" placeholder="Kaushal">
+    </label>
+    <label>About you and this meeting (makes the answers much better)
+      <textarea id="context" rows="6" placeholder="e.g. I am the system architect for the electrical control system on this project. Meeting with the customer's EPC team to review the architecture. Don't commit to delivery dates or price changes in the call."></textarea>
+    </label>
+
+    <h2>2. Start</h2>
+    <label>Where is your call?
+      <select id="mode">
+        <option value="teams-app">Microsoft Teams app</option>
+        <option value="zoom-app">Zoom app</option>
+        <option value="meet">Google Meet (in Chrome or Edge)</option>
+        <option value="browser-call">Teams or Zoom in a browser tab</option>
+        <option value="phone">Phone call on speaker</option>
+      </select>
+    </label>
+    <div id="modeHint" class="hint"></div>
+    <div class="btns">
+      <button id="btnStart" class="primary" disabled>Start listening</button>
+      <button id="btnStop" disabled>Stop</button>
+    </div>
+    <div id="levels">
+      <div class="lv"><span>Your mic</span><span class="bar"><i id="lvMic"></i></span></div>
+      <div class="lv" id="lvMeetRow"><span>Meeting sound</span><span class="bar"><i id="lvMeet"></i></span></div>
+      <div id="lvWarn" class="small"></div>
+    </div>
+    <label class="row"><input type="checkbox" id="autoAnswer" checked> Suggest an answer automatically when I'm asked a question</label>
+    <label class="row"><input type="checkbox" id="autoPoints"> Suggest talking points every 2 minutes</label>
+    <label>Mic sensitivity <input type="range" id="sens" min="1" max="10" value="5"></label>
+    <div class="btns">
+      <button id="btnExport">Download transcript</button>
+      <button id="btnClear">Clear</button>
+      <button id="btnLogout">Sign out</button>
+    </div>
+    <p class="small muted">Use a headset, so your mic doesn't pick up the other side's voices from the speakers.</p>
+  </section>
+
+  <section id="transcriptCard" class="card">
+    <h2>Live transcript <span class="small muted">(in English)</span></h2>
+    <div id="transcript"><p class="muted small">The transcript appears here once you start listening.</p></div>
+    <div id="partials"></div>
+  </section>
+
+  <section id="coachCard" class="card">
+    <div class="coach-head">
+      <h2>Coach</h2>
+      <button id="btnPip" title="Open the coach in a small window that stays on top of Teams">Pop out ⧉</button>
+    </div>
+    <div id="coachPanel">
+      <div id="meters">
+        <span>You: <b id="talkMe">0</b>% of talk time</span>
+        <span id="cue"></span>
+      </div>
+      <div class="btns">
+        <button id="btnAnswer" class="primary">Help me answer <kbd>Alt+A</kbd></button>
+        <button id="btnPoints">Talking points <kbd>Alt+T</kbd></button>
+      </div>
+      <div id="qLine" class="q"></div>
+      <div id="suggestion" class="suggestion"><p class="muted small">Suggestions appear here when you're asked a question or press a button.</p></div>
+      <div id="genInfo" class="small muted"></div>
+    </div>
+    <details>
+      <summary>Earlier suggestions</summary>
+      <div id="history"></div>
+    </details>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
