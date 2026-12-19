@@ -8,7 +8,7 @@
   for (const id of ['myName', 'context', 'mode', 'modeHint', 'btnStart', 'btnStop', 'lvMic', 'lvMeet', 'lvMeetRow', 'lvWarn',
     'autoAnswer', 'autoPoints', 'sens', 'btnExport', 'btnClear', 'btnLogout', 'transcript', 'partials', 'btnPip', 'coachPanel',
     'coachCard', 'meters', 'talkMe', 'cue', 'btnAnswer', 'btnPoints', 'qLine', 'suggestion', 'genInfo', 'history',
-    'login', 'loginForm', 'pw', 'remember', 'loginMsg']) el[id] = $(id);
+    'login', 'loginForm', 'pw', 'remember', 'loginMsg', 'echoFilter', 'transcriptCard', 'btnLatest']) el[id] = $(id);
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function setPill(id, text, cls) { const p = $(id); p.textContent = text; p.className = 'pill' + (cls ? ' ' + cls : ''); }
@@ -20,7 +20,7 @@
   const myName = () => el.myName.value.trim() || 'Me';
 
   // ---------------------------------------------------------------- saved settings (this browser only)
-  const SETTINGS = ['myName', 'context', 'mode', 'autoAnswer', 'autoPoints', 'sens'];
+  const SETTINGS = ['myName', 'context', 'mode', 'autoAnswer', 'autoPoints', 'sens', 'echoFilter'];
   function loadSettings() {
     try {
       const s = JSON.parse(store.get('mc-settings') || '{}');
@@ -118,7 +118,7 @@
   }
   function sendJSON(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
   function sendSettings() {
-    if (authed) sendJSON({ type: 'settings', name: el.myName.value.trim(), context: el.context.value.trim(), autoAnswer: el.autoAnswer.checked });
+    if (authed) sendJSON({ type: 'settings', name: el.myName.value.trim(), context: el.context.value.trim(), autoAnswer: el.autoAnswer.checked, echoFilter: el.echoFilter.checked });
   }
 
   function showLogin(msg) {
@@ -185,6 +185,13 @@
         break;
       case 'error':
         el.lvWarn.textContent = m.message;
+        break;
+      case 'cost':
+        showCost(m);
+        break;
+      case 'echo_drop':
+        delete partials[m.who];
+        renderPartials();
         break;
       case 'stopped':
         if (listening) stopListening(true);
@@ -268,10 +275,6 @@
       } else {
         this.emit(f);
         this.quiet = loud ? 0 : this.quiet + 1;
-        if (this.who !== 'room') {
-          talk[this.who] += 0.02;
-          if (this.who === 'me') meStreak += 0.02; else meStreak = 0;
-        }
         if (this.quiet >= 75) { this.open = false; this.flush(); } // 1.5 s of quiet
       }
     }
@@ -410,24 +413,60 @@
   // ---------------------------------------------------------------- transcript
   const lines = [];
   const partials = {};
-  const labelFor = (who) => (who === 'me' ? myName() : who === 'them' ? 'Other side' : 'Speaker');
+  const labelFor = (who) => (who === 'me' ? myName() : who === 'them' ? 'Others' : 'Speaker');
   const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   function addLine(line) {
-    lines.push(line);
+    // Lines from your mic are checked for echo first, so they can arrive a little late: keep time order.
+    let i = lines.length;
+    while (i > 0 && lines[i - 1].t > line.t) i--;
+    lines.splice(i, 0, line);
     if (lines.length > 1000) lines.shift();
+    if (line.who !== 'room') {
+      const secs = line.text.split(/\s+/).length / 2.5; // ~150 words per minute
+      talk[line.who] += secs;
+      if (line.who === 'me') meStreak += secs; else meStreak = 0;
+      updateMeters();
+    }
     renderTranscript();
   }
+
+  // Auto-scroll: follow new lines unless you've scrolled up to read something.
+  // On wide screens the transcript box scrolls; on narrow screens the whole page does.
+  const wide = () => window.matchMedia('(min-width: 1101px)').matches;
+  const scroller = () => (wide() ? el.transcriptCard : document.scrollingElement);
+  let follow = true;
+  function onScroll() {
+    const s = scroller();
+    follow = s.scrollHeight - s.scrollTop - s.clientHeight < 60;
+    el.btnLatest.hidden = follow;
+  }
+  el.transcriptCard.addEventListener('scroll', onScroll);
+  window.addEventListener('scroll', () => { if (!wide()) onScroll(); });
+  function keepAtBottom() {
+    if (follow) { const s = scroller(); s.scrollTop = s.scrollHeight; } else el.btnLatest.hidden = false;
+  }
+  el.btnLatest.onclick = () => { follow = true; el.btnLatest.hidden = true; const s = scroller(); s.scrollTop = s.scrollHeight; };
+
   function renderTranscript() {
-    const box = el.transcript;
-    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    box.innerHTML = lines.slice(-300).map((l) =>
+    el.transcript.innerHTML = lines.slice(-300).map((l) =>
       `<p class="line${l.q ? ' question' : ''}"><span class="time">${fmtTime(l.t)}</span><span class="who ${l.who}">${esc(labelFor(l.who))}</span>${esc(l.text)}</p>`).join('');
-    if (nearBottom) box.scrollTop = box.scrollHeight;
+    keepAtBottom();
   }
   function renderPartials() {
     el.partials.innerHTML = Object.entries(partials).filter(([, t]) => t).map(([who, t]) =>
       `<p class="line"><span class="who ${who}">${esc(labelFor(who))}</span>${esc(t)} …</p>`).join('');
+    keepAtBottom();
+  }
+
+  // ---------------------------------------------------------------- cost
+  const inr = (v) => '₹' + (v < 10 ? v.toFixed(2) : v < 1000 ? v.toFixed(1) : Math.round(v).toLocaleString('en-IN'));
+  function showCost(c) {
+    const p = $('st-cost');
+    p.textContent = `Cost: ${inr(c.meetingInr)} this meeting · ${inr(c.todayInr)} today · ${inr(c.monthInr)} this month`;
+    p.title = `This meeting: ${c.speechMin.toFixed(1)} min of speech sent to Sarvam, ${c.suggestions} coach suggestions`
+      + (c.echoes ? `, ${c.echoes} echo lines removed` : '')
+      + `.\nEstimate only. Exact bills: Sarvam dashboard and Anthropic Console → Usage.`;
   }
   function updateMeters() {
     const total = talk.me + talk.them;
@@ -449,6 +488,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   el.btnClear.onclick = () => {
+    follow = true; el.btnLatest.hidden = true;
     lines.length = 0; talk.me = 0; talk.them = 0; meStreak = 0;
     renderTranscript(); updateMeters();
     el.suggestion.innerHTML = ''; el.qLine.textContent = ''; el.history.innerHTML = ''; el.genInfo.textContent = '';

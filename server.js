@@ -40,7 +40,19 @@ const CFG = {
   sarvamMode: process.env.SARVAM_MODE || 'translate',
   anthropicBaseUrl: process.env.ANTHROPIC_BASE_URL || undefined,
   maxSessionMin: Number(process.env.MAX_SESSION_MINUTES) || 180,
+  // Cost estimate settings (shown on screen; your real bills are in the Sarvam and Anthropic dashboards)
+  sarvamInrPerHour: Number(process.env.SARVAM_INR_PER_HOUR) || 30,
+  usdInr: Number(process.env.USD_INR) || 95,
+  claudeUsdPerMTokIn: Number(process.env.CLAUDE_USD_PER_MTOK_IN) || 0,
+  claudeUsdPerMTokOut: Number(process.env.CLAUDE_USD_PER_MTOK_OUT) || 0,
 };
+// List prices per million tokens (USD); override with CLAUDE_USD_PER_MTOK_IN / _OUT in .env.
+const CLAUDE_PRICES = { 'haiku-5-5': [0.10, 0.50], 'sonnet-5-5': [2, 10], 'opus-5-5': [5, 25] };
+function claudePrice() {
+  if (CFG.claudeUsdPerMTokIn && CFG.claudeUsdPerMTokOut) return [CFG.claudeUsdPerMTokIn, CFG.claudeUsdPerMTokOut];
+  const key = Object.keys(CLAUDE_PRICES).find((k) => CFG.coachModel.includes(k));
+  return key ? CLAUDE_PRICES[key] : [2, 10];
+}
 const missing = [];
 if (!CFG.password) missing.push('APP_PASSWORD');
 if (!CFG.sarvamKey) missing.push('SARVAM_API_KEY');
@@ -52,6 +64,36 @@ if (missing.length) {
 
 const anthropic = new Anthropic({ apiKey: CFG.anthropicKey, authToken: null, baseURL: CFG.anthropicBaseUrl || 'https://api.anthropic.com' });
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+
+// ------------------------------------------------------------------ cost ledger
+// Keeps running totals (numbers only, never meeting content) in costs.json so the month total survives restarts.
+const LEDGER_FILE = path.join(__dirname, 'costs.json');
+const ledger = (() => {
+  try { return JSON.parse(fs.readFileSync(LEDGER_FILE, 'utf8')); } catch { return {}; }
+})();
+const todayKey = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10); // India date
+const monthKey = () => todayKey().slice(0, 7);
+let ledgerDirty = false;
+function addCost(inr, speechSec, suggestions) {
+  for (const k of ['day:' + todayKey(), 'month:' + monthKey()]) {
+    const e = ledger[k] || (ledger[k] = { inr: 0, speechSec: 0, suggestions: 0 });
+    e.inr += inr; e.speechSec += speechSec; e.suggestions += suggestions;
+  }
+  ledgerDirty = true;
+}
+function ledgerTotals() {
+  const d = ledger['day:' + todayKey()] || { inr: 0 };
+  const m = ledger['month:' + monthKey()] || { inr: 0 };
+  return { todayInr: d.inr, monthInr: m.inr };
+}
+setInterval(() => {
+  if (!ledgerDirty) return;
+  ledgerDirty = false;
+  // keep the last ~90 daily entries
+  const days = Object.keys(ledger).filter((k) => k.startsWith('day:')).sort();
+  for (const k of days.slice(0, Math.max(0, days.length - 90))) delete ledger[k];
+  fs.writeFile(LEDGER_FILE, JSON.stringify(ledger), () => {});
+}, 10000);
 
 // ------------------------------------------------------------------ login
 // A token lets a browser stay signed in for 30 days without storing the password.
@@ -116,8 +158,23 @@ function looksLikeQuestion(text, name) {
     || /\b(what do you think|your (view|opinion|thoughts|take|comments)|can you (explain|clarify|confirm|share|tell)|please (explain|clarify|confirm)|tell (me|us))\b/.test(t);
 }
 
+// Echo: without a headset your mic re-hears the meeting through the speakers, so the same sentence
+// arrives on both streams. Compare a line from your mic with what the others said around the same time.
+const words = (t) => String(t).toLowerCase().replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ').split(/\s+/).filter(Boolean);
+function isEcho(meText, themTexts) {
+  const mw = words(meText);
+  if (!mw.length) return false;
+  for (const t of themTexts) {
+    const tw = new Set(words(t));
+    if (!tw.size) continue;
+    const hit = mw.filter((w) => tw.has(w)).length;
+    if (mw.length < 3 ? hit === mw.length : hit / mw.length >= 0.6) return true;
+  }
+  return false;
+}
+
 // ------------------------------------------------------------------ prompts
-const LABEL = { me: null, them: 'Other side', room: 'Speaker' };
+const LABEL = { me: null, them: 'Others', room: 'Speaker' };
 function systemPrompt(s) {
   const name = s.name || 'Me';
   return `You are a silent, private meeting coach for ${name}. Only ${name} can see what you write; the other participants cannot.
@@ -145,7 +202,7 @@ function userPrompt(kind, question, lines, s) {
   const tr = transcriptText(lines, s.name);
   if (kind === 'answer') {
     const q = question
-      ? `The other side just said: "${question}"\nSuggest how ${name} should answer.`
+      ? `Someone in the meeting just said: "${question}"\nSuggest how ${name} should answer.`
       : `Suggest what ${name} should say right now in response to the latest discussion.`;
     return `Live transcript (most recent last):\n${tr}\n\n${q}\n\nReply in exactly this format:
 SAY: <1 to 3 sentences ${name} can say out loud now>
@@ -264,6 +321,7 @@ class SarvamStream {
     }
   }
   sendAudio(buf) {
+    this.session.speechSec += buf.length / 32000; // 16 kHz x 2 bytes
     const msg = JSON.stringify({ event: 'audio_input', audio: buf.toString('base64') });
     if (this.ready && this.ws.readyState === WebSocket.OPEN) this.ws.send(msg);
     else if (this.queue.length < 50) this.queue.push(msg); // ~5 s buffer while (re)connecting
@@ -289,7 +347,13 @@ class Session {
     this.authed = false;
     this.streams = new Map();
     this.lines = [];
-    this.settings = { name: '', context: '', autoAnswer: true };
+    this.settings = { name: '', context: '', autoAnswer: true, echoFilter: true };
+    this.held = [];        // your mic's lines waiting for the echo check
+    this.recentThem = [];  // what the others said recently
+    this.speechSec = 0;    // audio sent to Sarvam (all time, this connection)
+    this.billedSpeechSec = 0;
+    this.sess = { inr: 0, speechSec: 0, suggestions: 0, echoes: 0 };
+    this.costTimer = setInterval(() => this.tickCost(), 5000);
     this.genSeq = 0;
     this.gen = null;
     this.lastAuto = 0;
@@ -318,6 +382,7 @@ class Session {
         this.authed = true;
         log(`[${this.id}] signed in from ${this.ip}`);
         this.send({ type: 'auth_ok', token: makeToken(), model: CFG.coachModel });
+        this.sendCost();
       } else {
         if (m.password) noteFailure(this.ip);
         this.send({ type: 'auth_fail', message: m.password ? 'Wrong password.' : 'Please sign in.' });
@@ -330,6 +395,7 @@ class Session {
           name: String(m.name || '').slice(0, 60),
           context: String(m.context || '').slice(0, 4000),
           autoAnswer: m.autoAnswer !== false,
+          echoFilter: m.echoFilter !== false,
         };
         break;
       case 'start':
@@ -359,9 +425,14 @@ class Session {
     const wanted = list.filter((w) => ['me', 'them', 'room'].includes(w));
     for (const who of wanted) this.streams.set(who, new SarvamStream(this, who));
     this.startedAt = Date.now();
+    this.sess = { inr: 0, speechSec: 0, suggestions: 0, echoes: 0 };
+    this.sendCost();
     log(`[${this.id}] listening: ${wanted.join(', ')}`);
   }
   stop(quiet) {
+    this.tickCost();
+    for (const h of this.held) { clearTimeout(h.timer); this.processFinal('me', h.text, h.idx, h.t); }
+    this.held = [];
     if (this.streams.size) {
       for (const s of this.streams.values()) s.close();
       this.streams.clear();
@@ -388,7 +459,39 @@ class Session {
   onFinal(who, m) {
     const text = String(m.text || '').trim();
     if (!text) return;
-    const line = { who, text, t: Date.now() };
+    const t = Date.now();
+    const idx = m.utterance_idx;
+    if (who === 'them') {
+      this.recentThem.push({ text, t });
+      this.recentThem = this.recentThem.filter((r) => t - r.t < 20000);
+      // A line from your mic that is still waiting may turn out to be this same sentence.
+      this.held = this.held.filter((h) => {
+        if (!isEcho(h.text, [text])) return true;
+        clearTimeout(h.timer);
+        this.dropEcho(h.idx);
+        return false;
+      });
+    }
+    if (who === 'me' && this.settings.echoFilter && this.streams.has('them')) {
+      if (isEcho(text, this.recentThem.filter((r) => t - r.t < 15000).map((r) => r.text))) { this.dropEcho(idx); return; }
+      // The others' copy of a sentence can arrive a little later, so wait 3 s before showing it.
+      const h = { text, idx, t };
+      h.timer = setTimeout(() => {
+        this.held = this.held.filter((x) => x !== h);
+        this.processFinal('me', text, idx, t);
+      }, 3000);
+      this.held.push(h);
+      return;
+    }
+    this.processFinal(who, text, idx, t);
+  }
+  dropEcho(idx) {
+    this.sess.echoes += 1;
+    this.send({ type: 'echo_drop', who: 'me', idx });
+  }
+  processFinal(who, text, idx, t) {
+    const m = { utterance_idx: idx };
+    const line = { who, text, t };
     this.lines.push(line);
     if (this.lines.length > 500) this.lines.splice(0, this.lines.length - 500);
     const q = who !== 'me' && looksLikeQuestion(text, this.settings.name);
@@ -419,8 +522,9 @@ class Session {
     if (this.gen) { try { this.gen.abort(); } catch { /* ignore */ } this.gen = null; }
     this.send({ type: 'suggest_start', id: my, kind, question });
     const t0 = Date.now();
+    let stream = null;
     try {
-      const stream = anthropic.messages.stream({
+      stream = anthropic.messages.stream({
         model: CFG.coachModel,
         max_tokens: 400,
         system: systemPrompt(this.settings),
@@ -428,10 +532,12 @@ class Session {
       });
       this.gen = stream;
       stream.on('text', (t) => { if (my === this.genSeq) this.send({ type: 'suggest_delta', id: my, text: t }); });
-      await stream.finalMessage();
+      const msg = await stream.finalMessage();
+      this.addClaudeCost(msg && msg.usage);
       if (my === this.genSeq) this.send({ type: 'suggest_end', id: my, ms: Date.now() - t0 });
     } catch (e) {
       const aborted = (e && (e.name === 'APIUserAbortError' || /abort/i.test(e.message || ''))) || my !== this.genSeq;
+      try { if (stream && stream.currentMessage) this.addClaudeCost(stream.currentMessage.usage); } catch { /* ignore */ } // partly-run answers are still billed
       if (!aborted) {
         log(`[${this.id}] coach error: ${e && (e.status || '')} ${e && e.message}`);
         this.send({ type: 'suggest_error', id: my, message: friendlyError(e) });
@@ -440,7 +546,36 @@ class Session {
       if (my === this.genSeq) this.gen = null;
     }
   }
+  addClaudeCost(usage) {
+    if (!usage) return;
+    const [pin, pout] = claudePrice();
+    const inTok = (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
+    const inr = ((inTok * pin + (usage.output_tokens || 0) * pout) / 1e6) * CFG.usdInr;
+    this.sess.inr += inr;
+    this.sess.suggestions += 1;
+    addCost(inr, 0, 1);
+    this.sendCost();
+  }
+  tickCost() {
+    const delta = this.speechSec - this.billedSpeechSec;
+    if (delta <= 0) return;
+    this.billedSpeechSec = this.speechSec;
+    const inr = (delta / 3600) * CFG.sarvamInrPerHour;
+    this.sess.inr += inr;
+    this.sess.speechSec += delta;
+    addCost(inr, delta, 0);
+    this.sendCost();
+  }
+  sendCost() {
+    if (!this.authed) return;
+    const t = ledgerTotals();
+    this.send({ type: 'cost', meetingInr: this.sess.inr, speechMin: this.sess.speechSec / 60, suggestions: this.sess.suggestions,
+      echoes: this.sess.echoes, todayInr: t.todayInr, monthInr: t.monthInr, model: CFG.coachModel });
+  }
   close() {
+    this.tickCost();
+    clearInterval(this.costTimer);
+    for (const h of this.held) clearTimeout(h.timer);
     clearInterval(this.pingTimer);
     if (this.pendingQ) clearTimeout(this.pendingQ.timer);
     if (this.gen) { try { this.gen.abort(); } catch { /* ignore */ } }

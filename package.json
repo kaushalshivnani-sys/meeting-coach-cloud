@@ -1,6 +1,6 @@
 {
   "name": "meeting-coach-cloud",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
   "description": "Live meeting coach: Sarvam speech-to-English + Claude suggestions",
   "main": "server.js",

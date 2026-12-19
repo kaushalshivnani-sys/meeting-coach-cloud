@@ -15,6 +15,7 @@
     <span id="st-me" class="pill">Your mic: off</span>
     <span id="st-them" class="pill">Meeting sound: off</span>
     <span id="st-listen" class="pill">Not listening</span>
+    <span id="st-cost" class="pill cost" title="Estimated cost">Cost: –</span>
   </div>
 </header>
 
@@ -60,6 +61,7 @@
     </div>
     <label class="row"><input type="checkbox" id="autoAnswer" checked> Suggest an answer automatically when I'm asked a question</label>
     <label class="row"><input type="checkbox" id="autoPoints"> Suggest talking points every 2 minutes</label>
+    <label class="row"><input type="checkbox" id="echoFilter" checked> Remove echo (keep on when not using a headset)</label>
     <label>Mic sensitivity <input type="range" id="sens" min="1" max="10" value="5"></label>
     <div class="btns">
       <button id="btnExport">Download transcript</button>
@@ -73,6 +75,7 @@
     <h2>Live transcript <span class="small muted">(in English)</span></h2>
     <div id="transcript"><p class="muted small">The transcript appears here once you start listening.</p></div>
     <div id="partials"></div>
+    <button id="btnLatest" class="latest" hidden>↓ Jump to latest</button>
   </section>
 
   <section id="coachCard" class="card">

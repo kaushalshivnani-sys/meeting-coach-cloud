@@ -51,8 +51,8 @@ if [ "$write_env" -eq 1 ]; then
     [ "${#PW}" -ge 10 ] && break
     warn "Too short, try again."
   done
-  read -r -p "Paste your Sarvam API key: " SKEY
-  read -r -p "Paste your Anthropic (Claude) API key: " AKEY
+  read -r -s -p "Paste your Sarvam API key (hidden as you paste): " SKEY; echo
+  read -r -s -p "Paste your Anthropic (Claude) API key (hidden as you paste): " AKEY; echo
   [ -n "$SKEY" ] && [ -n "$AKEY" ] || fail "Both API keys are needed."
   PORT=8095
   while ss -ltn 2>/dev/null | awk '{print $4}' | grep -q ":$PORT\$"; do PORT=$((PORT + 1)); done
@@ -116,8 +116,8 @@ else
 fi
 
 # Copy the HTTPS approach your existing daylog site uses.
-REF=$(sudo grep -rlsi "daylog" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1 || true)
-[ -z "$REF" ] && REF=$(sudo grep -rlsE "listen\s+443" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1 || true)
+REF=$(sudo grep -Rlsi "daylog" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1 || true)
+[ -z "$REF" ] && REF=$(sudo grep -RlsE "listen\s+443" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1 || true)
 CERT=""; KEY=""; MODE="http"
 if [ -n "$REF" ] && sudo grep -qE "listen\s+443" "$REF"; then
   CERT=$(sudo grep -m1 -E "^\s*ssl_certificate\s" "$REF" | awk '{print $2}' | tr -d ';')

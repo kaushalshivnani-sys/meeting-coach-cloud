@@ -12,8 +12,11 @@ h2 { font-size: 15px; margin: 4px 0 10px; }
 .pill.ok { color: var(--ok); border-color: var(--ok); }
 .pill.bad { color: var(--bad); border-color: var(--bad); }
 .pill.busy { color: var(--warn); border-color: var(--warn); }
-main { display: grid; grid-template-columns: 300px 1fr 420px; gap: 12px; padding: 12px; height: calc(100vh - 56px); }
-@media (max-width: 1100px) { main { grid-template-columns: 1fr; height: auto; } }
+body { display: flex; flex-direction: column; height: 100vh; }
+header { flex: none; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr 420px; grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 12px; }
+main > .card { min-height: 0; }
+@media (max-width: 1100px) { body { height: auto; display: block; } main { grid-template-columns: 1fr; grid-template-rows: none; } }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; }
 label { display: block; margin: 8px 0; color: var(--muted); font-size: 13px; }
 label.row { display: flex; gap: 6px; align-items: flex-start; }
@@ -64,3 +67,6 @@ body.pip .suggestion .say { font-size: 16px; }
 input[type=password] { width: 100%; margin-top: 4px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
 #partials .line { margin: 0 0 6px; color: var(--muted); font-style: italic; }
 #partials .who { font-weight: 600; margin-right: 6px; font-style: normal; }
+#transcriptCard { position: relative; }
+.latest { position: sticky; bottom: 4px; left: 100%; float: right; background: #1f6feb; border-color: #1f6feb; font-size: 12px; padding: 5px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.pill.cost { color: var(--text); border-color: var(--accent); cursor: help; }

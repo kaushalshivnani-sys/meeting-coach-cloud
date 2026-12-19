@@ -207,8 +207,13 @@ The laptop can't tell who is speaking on a phone call, so click <b class="ui">He
       <td>Click <b class="ui">Stop</b>, then <b class="ui">Start listening</b> again. For the Teams/Zoom app, tick <b>Also share system audio</b>; for Meet or a browser call, switch on <b>Also share tab audio</b>.</td></tr>
   <tr><td>No "Also share system audio" checkbox</td>
       <td>It appears only under the <b>Entire screen</b> tab, and only on Windows.</td></tr>
-  <tr><td>The other person's words appear under your name</td>
-      <td>Your mic is hearing your speakers. Use a headset.</td></tr>
+  <tr><td>The others' words appear under your name too</td>
+      <td>Your mic is hearing your speakers. Keep <b>Remove echo</b> ticked: it removes lines from your mic that repeat what the others just said.
+      Your own lines then appear about 3 seconds late, which is normal. A headset is still best: it removes the problem at the source and lowers the cost, because echo audio is billed too.</td></tr>
+  <tr><td>Several people are speaking but they all show as "Others"</td>
+      <td>That's expected. Everyone coming through the meeting audio is labelled <b>Others</b>, and only your microphone is labelled with your name.</td></tr>
+  <tr><td>The transcript doesn't move to the newest line</td>
+      <td>If you scroll up to read something, the transcript stays where you left it so it doesn't jump away. Click <b class="ui">↓ Jump to latest</b> and it follows new lines again.</td></tr>
   <tr><td>Your own words are missing</td>
       <td>Move the <b>Mic sensitivity</b> slider to the right. Also check Windows <b>Settings → System → Sound → Input</b>.</td></tr>
   <tr><td>A question was asked but no suggestion appeared</td>
@@ -241,6 +246,9 @@ The laptop can't tell who is speaking on a phone call, so click <b class="ui">He
 </ul>
 
 <h3>What it costs</h3>
+<p>The <b>Cost</b> label at the top of the screen shows an estimate for <b>this meeting</b>, <b>today</b> and <b>this month</b>, in rupees.
+Point at it to see the minutes of speech and the number of suggestions. The estimate uses ₹30 per hour of speech for Sarvam and the Claude list price, converted at ₹95 per US dollar.
+If your rates differ, you can change them in the settings file, for example <code>SARVAM_INR_PER_HOUR=30</code> and <code>USD_INR=95</code>.</p>
 <ul>
   <li><b>Sarvam:</b> charged per second of audio sent, in rupees. Silence isn't sent, so you only pay while someone is speaking. The live rates are on the Sarvam pricing page; your usage is on the Sarvam dashboard.</li>
   <li><b>Claude:</b> charged per suggestion, usually a small amount each. Your usage is under <b>Usage</b> in the Anthropic console.</li>
